@@ -336,6 +336,7 @@ import React, { useEffect, useState } from "react";
 import Navbar from "./AdminNavbar";
 import { useNavigate } from "react-router-dom";
 import "../../css/module.css";
+import axios from "axios";
 
 const AdminModule = () => {
   const navigate = useNavigate();
@@ -346,8 +347,9 @@ const AdminModule = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [isEditMode, setIsEditMode] = useState(false);
   const [editModuleData, setEditModuleData] = useState({});
-  const [isTaskEditMode, setIsTaskEditMode] = useState(false);
-  const [editTaskData, setEditTaskData] = useState({});
+  const [allDevelopers, setAllDevelopers] = useState([]);
+  const [projectDevelopers, setProjectDevelopers] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchModules = async () => {
@@ -367,39 +369,47 @@ const AdminModule = () => {
         setTasks(data);
       } catch (err) {
         console.error("Failed to fetch tasks");
-      }
-      finally {
+      } finally {
         setLoading(false);
+      }
+    };
+
+    const fetchDevelopers = async () => {
+      try {
+        const response = await axios.get("http://localhost:8000/getAllUser");
+        const devs = response.data.filter(user => user.role === "Developer");
+        setAllDevelopers(devs);
+      } catch (error) {
+        console.error("Error fetching developers:", error);
       }
     };
 
     fetchModules();
     fetchTasks();
+    fetchDevelopers();  // Call to fetch developers here
   }, []);
 
-  const handleModuleClick = (module) => {
+  const handleModuleClick = async (module) => {
     setSelectedModule(module);
     setSelectedTaskId(null);
     setIsEditMode(false);
-    // setIsTaskEditMode(false);
+  
+    const projectId = module.project_id?._id;
+    
+    if (!projectId) {
+      console.error("No projectId found for this module");
+      return;
+    }
+  
+    try {
+      const res = await fetch(`http://localhost:8000/getAllProjects/`);
+      const data = await res.json();
+      const project = data.find((proj) => proj._id === projectId);
+      setProjectDevelopers(project ? project.dev_id : []);
+    } catch (error) {
+      console.error("Failed to fetch project developers", error);
+    }
   };
-
-  // Handle viewing a task
-  // const handleTaskClick = (task) => {
-  //   setSelectedTaskId(task._id);
-  //   setIsTaskEditMode(false);
-  //   setEditTaskData({
-  //     _id: task._id,
-  //     title: task.taskName || "", // Map taskName to title for the API
-  //     description: task.description || "",
-  //     totalMinutes: Math.round((task.estimatedHours || 0) * 60) // Convert hours to minutes
-  //   });
-  // };
-
-  // Toggle task edit mode
-  // const handleTaskEditClick = () => {
-  //   setIsTaskEditMode(true);
-  // };
 
   const getStatusClass = (status) => {
     switch (status?.toLowerCase()) {
@@ -418,48 +428,20 @@ const AdminModule = () => {
     mod.moduleName.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // const handleTaskEditSave = async () => {
-  //   try {
-  //     // Convert estimated hours to minutes for the API
-  //     const taskUpdateData = {
-  //       title: editTaskData.title,
-  //       totalMinutes: editTaskData.totalMinutes
-  //     };
-
-  //     const res = await fetch(`http://localhost:8000/updateTask/${editTaskData._id}`, {
-  //       method: "PATCH",
-  //       headers: {
-  //         "Content-Type": "application/json",
-  //       },
-  //       body: JSON.stringify(taskUpdateData),
-  //     });
-
-  //     if (res.ok) {
-  //       alert("Task updated successfully!");
-  //       // Refresh tasks after update
-  //       const refreshedTasks = await fetch("http://localhost:8000/getTask");
-  //       const updatedTasks = await refreshedTasks.json();
-        
-  //       // Update the tasks in state
-  //       setTasks(updatedTasks);
-  //       setIsTaskEditMode(false);
-  //     } else {
-  //       const errorData = await res.json();
-  //       alert(`Failed to update task: ${errorData.message || "Unknown error"}`);
-  //     }
-  //   } catch (err) {
-  //     console.error("Error updating task:", err);
-  //     alert(`Error updating task: ${err.message}`);
-  //   }
-  // };
-
-  // // Get the selected task from tasks array
-  // const selectedTask = tasks.find(task => task._id === selectedTaskId);
-
-  // // Calculate hours from minutes for display and editing
-  // const calculateHoursFromMinutes = (minutes) => {
-  //   return minutes ? minutes / 60 : 0;
-  // };
+  const handleDeveloperToggle = (devId) => {
+    const current = editModuleData.devIds || [];
+    if (current.includes(devId)) {
+      setEditModuleData({
+        ...editModuleData,
+        devIds: current.filter((id) => id !== devId),
+      });
+    } else {
+      setEditModuleData({
+        ...editModuleData,
+        devIds: [...current, devId],
+      });
+    }
+  };
 
   return (
     <div>
@@ -508,7 +490,6 @@ const AdminModule = () => {
             setSelectedModule(null);
             setSelectedTaskId(null);
             setIsEditMode(false);
-            // setIsTaskEditMode(false);
           }}
         >
           <div className="popup-content" onClick={(e) => e.stopPropagation()}>
@@ -518,7 +499,6 @@ const AdminModule = () => {
                 setSelectedModule(null);
                 setSelectedTaskId(null);
                 setIsEditMode(false);
-                // setIsTaskEditMode(false);
               }}
             >
               ×
@@ -538,6 +518,7 @@ const AdminModule = () => {
                       startDate: selectedModule.startDate
                         ? selectedModule.startDate.split("T")[0]
                         : "",
+                      devIds: selectedModule.dev_id?.map((dev) => dev._id) || [],
                     });
                   }}
                 >
@@ -547,6 +528,17 @@ const AdminModule = () => {
                 <p><strong>Project:</strong> {selectedModule.project_id?.title || "Unknown"}</p>
                 <p><strong>Estimated Hours:</strong> {selectedModule.estimatedHours}</p>
                 <p><strong>Start Date:</strong> {new Date(selectedModule.startDate).toLocaleDateString()}</p>
+
+                <h4>Assigned Developers</h4>
+                <ul>
+                  {selectedModule.dev_id?.length > 0 ? (
+                    selectedModule.dev_id.map((dev, index) => (
+                      <li key={index}>{dev.username}</li>
+                    ))
+                  ) : (
+                    <li>No developers assigned</li>
+                  )}
+                </ul>
               </>
             ) : (
               <div className="edit-form">
@@ -587,53 +579,78 @@ const AdminModule = () => {
                     })
                   }
                 />
-                <div className="edit-actions">
-                  <button
-                    onClick={async () => {
-                      try {
-                        const res = await fetch(
-                          `http://localhost:8000/partialUpdateProjectModule/${selectedModule._id}`,
-                          {
-                            method: "PATCH",
-                            headers: {
-                              "Content-Type": "application/json",
-                            },
-                            body: JSON.stringify(editModuleData),
-                          }
-                        );
 
-                        if (res.ok) {
-                          alert("Module updated successfully!");
-                          const refreshed = await fetch("http://localhost:8000/getProjectModule");
-                          const updated = await refreshed.json();
-                          setModules(updated);
-                          setSelectedModule(null);
-                        } else {
-                          const error = await res.text();
-                          alert(`Failed to update module. ${error}`);
+            {/* Developer assignment UI - MATCHING Projects.jsx */}
+              <div style={{ marginTop: "20px" }}>
+                <h3>Assigned Developers</h3>
+                {allDevelopers.filter(dev => (editModuleData.devIds || []).includes(dev._id)).length > 0 ? (
+                  allDevelopers.filter(dev => (editModuleData.devIds || []).includes(dev._id)).map(dev => (
+                    <div key={dev._id} style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
+                      <span style={{ flex: 1 }}>{dev.username}</span>
+                      <button onClick={() => handleDeveloperToggle(dev._id)} style={{ background: "red", color: "white", border: "none", padding: "5px 10px", borderRadius: "5px" }}>
+                        Remove
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p>No developers assigned.</p>
+                )}
+
+                <h3 style={{ marginTop: "20px" }}>Non-Assigned Developers</h3>
+                {allDevelopers.filter(dev => !(editModuleData.devIds || []).includes(dev._id)).length > 0 ? (
+                  allDevelopers.filter(dev => !(editModuleData.devIds || []).includes(dev._id)).map(dev => (
+                    <div key={dev._id} style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
+                      <span style={{ flex: 1 }}>{dev.username}</span>
+                      <button onClick={() => handleDeveloperToggle(dev._id)} style={{ background: "green", color: "white", border: "none", padding: "5px 10px", borderRadius: "5px" }}>
+                        Add
+                      </button>
+                    </div>
+                  ))
+                ) : (
+                  <p>No unassigned developers.</p>
+                )}
+              </div>
+
+              <div className="edit-actions" style={{ marginTop: "20px" }}>
+                <button
+                  onClick={async () => {
+                    try {
+                      const res = await fetch(
+                        `http://localhost:8000/partialUpdateProjectModule/${selectedModule._id}`,
+                        {
+                          method: "PATCH",
+                          headers: {
+                            "Content-Type": "application/json",
+                          },
+                          body: JSON.stringify({
+                            ...editModuleData,
+                            assignedDevelopers: editModuleData.devIds,
+                          }),
                         }
-                      } catch (err) {
-                        console.error("Error updating module:", err);
+                      );
+
+                      if (res.ok) {
+                        alert("Module updated successfully!");
+                        const refreshed = await fetch("http://localhost:8000/getProjectModule");
+                        const updated = await refreshed.json();
+                        setModules(updated);
+                        setSelectedModule(null);
+                      } else {
+                        const error = await res.text();
+                        alert(`Failed to update module. ${error}`);
                       }
-                    }}
-                  >
-                    ✅ Save
-                  </button>
-                  <button onClick={() => setIsEditMode(false)}>❌ Cancel</button>
-                </div>
+                    } catch (err) {
+                      console.error("Error updating module:", err);
+                    }
+                  }}
+                >
+                  ✅ Save
+                </button>
+                <button onClick={() => setIsEditMode(false)}>❌ Cancel</button>
+              </div>
+
               </div>
             )}
-
-            <h4>Assigned Developers</h4>
-            <ul>
-              {selectedModule.dev_id?.length > 0 ? (
-                selectedModule.dev_id.map((dev, index) => (
-                  <li key={index}>{dev.username}</li>
-                ))
-              ) : (
-                <li>No developers assigned</li>
-              )}
-            </ul>
 
             <h4>Tasks</h4>
             {tasks.filter((task) => task.moduleId === selectedModule._id).length > 0 ? (
@@ -679,8 +696,10 @@ const AdminModule = () => {
           </div>
         </div>
       )}
+          
     </div>
   );
 };
 
 export default AdminModule;
+

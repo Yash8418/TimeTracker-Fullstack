@@ -20,7 +20,11 @@ const TaskPage = () => {
   const fetchTasks = async () => {
     try {
       const response = await axios.get("http://localhost:8000/getTask");
-      setTasks(response.data);
+      if (response?.data) {
+        setTasks(response.data);
+      } else {
+        console.warn("No task data received.");
+      }
     } catch (error) {
       console.error("Error fetching tasks:", error);
     }
@@ -29,13 +33,22 @@ const TaskPage = () => {
   const fetchProjects = async () => {
     try {
       const response = await axios.get("http://localhost:8000/getAllProjects");
-      setProjects(response.data);
+      if (response?.data) {
+        setProjects(response.data);
+      } else {
+        console.warn("No project data received.");
+      }
     } catch (error) {
       console.error("Error fetching projects:", error);
     }
   };
 
   const handleSave = async () => {
+    if (!editTaskData || !selectedTask) {
+      alert("No task data available to save.");
+      return;
+    }
+
     try {
       const res = await fetch(
         `http://localhost:8000/updateTask/${selectedTask._id}`,
@@ -60,6 +73,12 @@ const TaskPage = () => {
     }
   };
 
+  const handleTaskClick = (task) => {
+    setSelectedTask(task);
+    setEditTaskData(task || {});
+    setIsEditMode(false);
+  };
+
   return (
     <div>
       <Navbar />
@@ -74,11 +93,15 @@ const TaskPage = () => {
             className="search-box"
           >
             <option value="">All Projects</option>
-            {projects.map((project) => (
-              <option key={project._id} value={project._id}>
-                {project.title}
-              </option>
-            ))}
+            {projects && projects.length > 0 ? (
+              projects.map((project) => (
+                <option key={project._id} value={project._id}>
+                  {project.title}
+                </option>
+              ))
+            ) : (
+              <option value="">No Projects Available</option>
+            )}
           </select>
 
           <Link to="/admin/addTask">
@@ -88,37 +111,49 @@ const TaskPage = () => {
 
         {/* Task Grid */}
         <div className="module-list">
-          {tasks
-            .filter((task) => !selectedProject || task.project_id?._id === selectedProject)
-            .map((task) => (
-              <div
-                key={task._id}
-                className={`task-card priority-${task.priority.toLowerCase()}`}
-                onClick={() => {
-                  setSelectedTask(task);
-                  setEditTaskData(task);
-                  setIsEditMode(false);
-                }}
-              >
-                <h2>{task.title}</h2>
-                <p>{task.description}</p>
-                <p><strong>Priority:</strong> {task.priority}</p>
-                <p><strong>Time:</strong> {task.totalMinutes} min</p>
-                <p><strong>Status:</strong> {task.status_id?.statusName || "To Do"}</p>
-                <p><strong>Project:</strong> {task.project_id?.title || "N/A"}</p>
-                <p><strong>Module:</strong> {task.module_id?.moduleName || "N/A"}</p>
-                <p><strong>Developers:</strong></p>
-                <div>
-                  {task.dev_id && task.dev_id.length > 0 ? (
-                    task.dev_id.map((dev) => (
-                      <li key={dev._id}>{dev.username}</li>
-                    ))
-                  ) : (
-                    <li>N/A</li>
-                  )}
+          {tasks?.length > 0 ? (
+            tasks
+              .filter((task) =>
+                !selectedProject || task.project_id?._id === selectedProject
+              )
+              .map((task) => (
+                <div
+                  key={task._id}
+                  className={`task-card priority-${task.priority?.toLowerCase()}`}
+                  onClick={() => handleTaskClick(task)}
+                >
+                  <h2>{task.title || "No Title"}</h2>
+                  <p>{task.description || "No Description"}</p>
+                  <p>
+                    <strong>Priority:</strong> {task.priority || "N/A"}
+                  </p>
+                  <p>
+                    <strong>Time:</strong> {task.totalMinutes || 0} min
+                  </p>
+                  <p>
+                    <strong>Status:</strong> {task.status_id?.statusName || "To Do"}
+                  </p>
+                  <p>
+                    <strong>Project:</strong> {task.project_id?.title || "N/A"}
+                  </p>
+                  <p>
+                    <strong>Module:</strong> {task.module_id?.moduleName || "N/A"}
+                  </p>
+                  <p>
+                    <strong>Developers:</strong>
+                  </p>
+                  <div>
+                    {task.dev_id && task.dev_id.length > 0 ? (
+                      task.dev_id.map((dev) => <li key={dev._id}>{dev.username}</li>)
+                    ) : (
+                      <li>N/A</li>
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))
+          ) : (
+            <p>No tasks available.</p>
+          )}
         </div>
       </div>
 
@@ -126,16 +161,13 @@ const TaskPage = () => {
       {selectedTask && (
         <div className="popup-overlay" onClick={() => setSelectedTask(null)}>
           <div className="popup-content" onClick={(e) => e.stopPropagation()}>
-            <button
-              className="close-btn"
-              onClick={() => setSelectedTask(null)}
-            >
+            <button className="close-btn" onClick={() => setSelectedTask(null)}>
               ×
             </button>
 
             {!isEditMode ? (
               <>
-                <h2>{selectedTask.title}</h2>
+                <h2>{selectedTask.title || "No Title"}</h2>
                 <button
                   className="edit-btn"
                   onClick={() => {
@@ -145,29 +177,39 @@ const TaskPage = () => {
                 >
                   ✎ Edit
                 </button>
-                <p><strong>Description:</strong> {selectedTask.description}</p>
-                <p><strong>Priority:</strong> {selectedTask.priority}</p>
-                <p><strong>Total Minutes:</strong> {selectedTask.totalMinutes}</p>
-                <p><strong>Status:</strong> {selectedTask.status_id?.statusName}</p>
-                <p><strong>Project:</strong> {selectedTask.project_id?.title}</p>
-                <p><strong>Module:</strong> {selectedTask.module_id?.moduleName}</p>
-                <p><strong>Developers:</strong></p>
-                <>
-                  {selectedTask.dev_id && selectedTask.dev_id.length > 0 ? (
-                    selectedTask.dev_id.map((dev) => (
-                      <li key={dev._id}>{dev.username}</li>
-                    ))
-                  ) : (
-                    <li>N/A</li>
-                  )}
-                </>
+                <p>
+                  <strong>Description:</strong> {selectedTask.description || "No Description"}
+                </p>
+                <p>
+                  <strong>Priority:</strong> {selectedTask.priority || "N/A"}
+                </p>
+                <p>
+                  <strong>Total Minutes:</strong> {selectedTask.totalMinutes || 0}
+                </p>
+                <p>
+                  <strong>Status:</strong> {selectedTask.status_id?.statusName || "N/A"}
+                </p>
+                <p>
+                  <strong>Project:</strong> {selectedTask.project_id?.title || "N/A"}
+                </p>
+                <p>
+                  <strong>Module:</strong> {selectedTask.module_id?.moduleName || "N/A"}
+                </p>
+                <p>
+                  <strong>Developers:</strong>
+                </p>
+                {selectedTask.dev_id?.length > 0 ? (
+                  selectedTask.dev_id.map((dev) => <li key={dev._id}>{dev.username}</li>)
+                ) : (
+                  <li>N/A</li>
+                )}
               </>
             ) : (
               <div className="edit-form">
                 <label>Title:</label>
                 <input
                   type="text"
-                  value={editTaskData.title}
+                  value={editTaskData.title || ""}
                   onChange={(e) =>
                     setEditTaskData({ ...editTaskData, title: e.target.value })
                   }
@@ -175,7 +217,7 @@ const TaskPage = () => {
 
                 <label>Description:</label>
                 <textarea
-                  value={editTaskData.description}
+                  value={editTaskData.description || ""}
                   onChange={(e) =>
                     setEditTaskData({
                       ...editTaskData,
@@ -187,18 +229,18 @@ const TaskPage = () => {
                 <label>Total Minutes:</label>
                 <input
                   type="number"
-                  value={editTaskData.totalMinutes}
+                  value={editTaskData.totalMinutes || 0}
                   onChange={(e) =>
                     setEditTaskData({
                       ...editTaskData,
-                      totalMinutes: parseInt(e.target.value),
+                      totalMinutes: parseInt(e.target.value) || 0,
                     })
                   }
                 />
 
                 <label>Priority:</label>
                 <select
-                  value={editTaskData.priority}
+                  value={editTaskData.priority || "Medium"}
                   onChange={(e) =>
                     setEditTaskData({ ...editTaskData, priority: e.target.value })
                   }

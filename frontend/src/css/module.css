@@ -184,6 +184,45 @@
   border: 2px solid #ffffff;
 }
 
+.developer-checkbox-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.developer-checkbox-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 10px 20px;
+  min-width: 220px;
+  height: 60px;
+  background-color: #f5f7fa;
+  border: 2px solid #d1d5db;
+  border-radius: 12px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  font-weight: 500;
+  font-size: 16px;
+  transition: all 0.3s ease;
+}
+
+.developer-checkbox-item:hover {
+  background-color: #e0f2fe;
+  border-color: #3b82f6;
+  color: #2563eb;
+}
+
+
+.developer-checkbox-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #2563eb;
+  flex-shrink: 0; /* Prevent checkbox from shrinking */
+  margin: 0;      /* Remove extra space around checkbox */
+}
+
 /* Animation */
 @keyframes fadeInUp {
   from {

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import Navbar from "./ProjectManagerNavbar";
 import "../../css/project.css";
 import { useNavigate } from "react-router-dom";
-
+import axios from "axios";
 
 const ProjectManagerProjects = () => {
   const [projects, setProjects] = useState([]);
@@ -12,13 +12,14 @@ const ProjectManagerProjects = () => {
   const [selectedTaskId, setSelectedTaskId] = useState(null);
   const [modules, setModules] = useState([]);
   const [tasks, setTasks] = useState([]);
+  const [developers, setDevelopers] = useState([]);
   const [isEditMode, setIsEditMode] = useState(false);
   const [editProjectData, setEditProjectData] = useState({});
   const navigate = useNavigate();
 
-
   useEffect(() => {
     fetchProjects();
+    fetchDevelopers();
   }, []);
 
   const fetchProjects = async () => {
@@ -45,20 +46,40 @@ const ProjectManagerProjects = () => {
     try {
       const res = await fetch(`http://localhost:8000/getTask`);
       const data = await res.json();
-      setTasks(data);
+      setTasks(Array.isArray(data) ? data : []); // Always ensure it's an array
     } catch (err) {
       console.error("Error fetching tasks:", err);
     }
   };
+  
+
+  const fetchDevelopers = async () => {
+    try {
+      const response = await axios.get("http://localhost:8000/getAllUser");
+      const devs = response.data.filter(user => user.role === "Developer");
+      setDevelopers(devs);
+    } catch (error) {
+      console.error("Error fetching developers:", error);
+    }
+  };
 
   const handleProjectClick = async (project) => {
-    setSelectedProject(project);
+    // Ensure assignedDevelopers is always an array of strings
+    const formattedProject = {
+      ...project,
+      assignedDevelopers: (project.assignedDevelopers || []).map(dev => 
+        typeof dev === 'object' && dev !== null && dev.hasOwnProperty('$oid') 
+          ? dev['$oid']  // Extract string ID from ObjectId
+          : dev.toString()  // Convert string IDs
+      ),
+    };
+    setSelectedProject(formattedProject);
     setSelectedModuleId(null);
     setSelectedTaskId(null);
     await fetchModules(project._id);
     await fetchTasks();
   };
-
+  
   const filteredProjects = projects.filter((project) =>
     project.title.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -76,29 +97,25 @@ const ProjectManagerProjects = () => {
     return new Date(dateStr).toLocaleString("en-US", options);
   };
 
-  const getStatusClass = (status) => {
-    if (!status) return "task-unknown";
-    const normalized = status.trim().toLowerCase();
-  
-    switch (normalized) {
-      case "pending":
-        return "task-pending";
-      case "running":
-        return "task-inprogress";
-      case "completed":
-        return "task-completed";
-      default:
-        return "task-unknown";
+  const handleAddDeveloper = (devId) => {
+    const updatedDevs = editProjectData.developers ? [...editProjectData.developers] : [];
+    if (!updatedDevs.includes(devId)) {
+      updatedDevs.push(devId);
+      setEditProjectData({ ...editProjectData, developers: updatedDevs });
     }
   };
-  
+
+  const handleRemoveDeveloper = (devId) => {
+    const updatedDevs = (editProjectData.developers || []).filter(id => id !== devId);
+    setEditProjectData({ ...editProjectData, developers: updatedDevs });
+  };
 
   return (
     <div>
       <Navbar />
       <div className="project-page-container">
         <h1 className="page-title">Projects</h1>
-        <p className="page-subtitle">View and manage your assigned projects</p>
+        <p className="page-subtitle">Manage all ongoing and completed projects</p>
 
         <div className="project-actions">
           <input
@@ -114,25 +131,28 @@ const ProjectManagerProjects = () => {
           >
             + Add Project
           </button>
-
         </div>
 
         <div className="project-list">
-          {filteredProjects.length > 0 ? (
-            filteredProjects.map((project) => (
-              <div
-                className="project-card"
-                key={project._id}
-                onClick={() => handleProjectClick(project)}
-              >
-                <h3>{project.title}</h3>
-                <p><strong>Description:</strong> {project.description || "No description provided"}</p>
-                <p><strong>Technology:</strong> {project.technology || "Not specified"}</p>
-              </div>
-            ))
-          ) : (
-            <p>No projects match your search.</p>
-          )}
+          {filteredProjects.map((project) => (
+            <div
+              className="project-card"
+              key={project._id}
+              onClick={() => handleProjectClick(project)}
+            >
+              <h3>{project.title}</h3>
+              <p><strong>Description:</strong> {project.description || "No description provided"}</p>
+              <p><strong>Technology:</strong> {project.technology || "Not specified"}</p>
+              <p><strong>Developers:</strong> {
+                  project.assignedDevelopers && project.assignedDevelopers.length > 0
+                    ? project.assignedDevelopers.map(dev => {
+                        const developer = developers.find(d => d._id === (dev.userId || dev));
+                        return developer ? developer.username : "Unknown Developer";
+                      }).join(", ")
+                    : "No developers assigned"
+                }</p>
+            </div>
+          ))}
         </div>
       </div>
 
@@ -143,6 +163,7 @@ const ProjectManagerProjects = () => {
             setSelectedProject(null);
             setSelectedModuleId(null);
             setSelectedTaskId(null);
+            setIsEditMode(false);
           }}
         >
           <div className="popup-content" onClick={(e) => e.stopPropagation()}>
@@ -152,18 +173,22 @@ const ProjectManagerProjects = () => {
                 setSelectedProject(null);
                 setSelectedModuleId(null);
                 setSelectedTaskId(null);
+                setIsEditMode(false);
               }}
             >
               ×
             </button>
 
-                            
             {!isEditMode ? (
               <>
                 <h2>{selectedProject.title}</h2>
-                <button className="edit-btn" onClick={() => {
+                <button className="edit-btn" onClick={async () => {
                   setIsEditMode(true);
-                  setEditProjectData(selectedProject);
+                  setEditProjectData({
+                    ...selectedProject,
+                    developers: selectedProject.assignedDevelopers?.map(dev => dev.userId || dev) || [],
+                  });
+                  // await fetchDevelopers();
                 }}>
                   ✎ Edit
                 </button>
@@ -205,24 +230,68 @@ const ProjectManagerProjects = () => {
                   value={new Date(editProjectData.completionDate).toISOString().slice(0, 16)}
                   onChange={(e) => setEditProjectData({ ...editProjectData, completionDate: new Date(e.target.value).toISOString() })}
                 />
-                <div className="edit-actions">
-                  <button onClick={async () => {
+
+                {/* Developer assignment UI */}
+                <div style={{ marginTop: "20px" }}>
+                  <h3>Assigned Developers</h3>
+                  {developers.filter(dev => (editProjectData.developers || []).includes(dev._id)).length > 0 ? (
+                    developers.filter(dev => (editProjectData.developers || []).includes(dev._id)).map(dev => (
+                      <div key={dev._id} style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
+                        <span style={{ flex: 1 }}>{dev.username}</span>
+                        <button onClick={() => handleRemoveDeveloper(dev._id)} style={{ background: "red", color: "white", border: "none", padding: "5px 10px", borderRadius: "5px" }}>
+                          Remove
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <p>No developers assigned.</p>
+                  )}
+
+                  <h3 style={{ marginTop: "20px" }}>Non-Assigned Developers</h3>
+                  {developers.filter(dev => !(editProjectData.developers || []).includes(dev._id)).length > 0 ? (
+                    developers.filter(dev => !(editProjectData.developers || []).includes(dev._id)).map(dev => (
+                      <div key={dev._id} style={{ display: "flex", alignItems: "center", marginBottom: "10px" }}>
+                        <span style={{ flex: 1 }}>{dev.username}</span>
+                        <button onClick={() => handleAddDeveloper(dev._id)} style={{ background: "green", color: "white", border: "none", padding: "5px 10px", borderRadius: "5px" }}>
+                          Add
+                        </button>
+                      </div>
+                    ))
+                  ) : (
+                    <p>No unassigned developers.</p>
+                  )}
+                </div>
+
+                <div className="edit-actions" style={{ marginTop: "20px" }}>
+                <button onClick={async () => {
                     try {
+                      const payload = {
+                        ...editProjectData,
+                        assignedDevelopers: (editProjectData.developers || []).map(dev => 
+                          typeof dev === 'object' && dev !== null && dev.hasOwnProperty('$oid') 
+                            ? dev['$oid'] 
+                            : dev.toString()
+                        ),
+                      };
+                      delete payload.developers;
+
                       const res = await fetch(`http://localhost:8000/partialUpdateProject/${selectedProject._id}`, {
                         method: "PATCH",
                         headers: {
                           "Content-Type": "application/json",
                         },
-                        body: JSON.stringify(editProjectData),
+                        body: JSON.stringify(payload),
                       });
 
                       if (res.ok) {
                         alert("Project updated successfully!");
-                        await fetchProjects(); // refresh
+                        setSelectedProject(payload);
+                        await fetchProjects();
                         setIsEditMode(false);
-                        setSelectedProject(null);
                       } else {
-                        alert("Failed to update project");
+                        const errorData = await res.json();
+                        console.error("Error from backend:", errorData);
+                        alert("Failed to update project. Check console for details.");
                       }
                     } catch (err) {
                       console.error("Update error:", err);
@@ -230,6 +299,7 @@ const ProjectManagerProjects = () => {
                   }}>
                     ✅ Save
                   </button>
+
                   <button onClick={() => setIsEditMode(false)}>❌ Cancel</button>
                 </div>
               </div>
@@ -262,8 +332,15 @@ const ProjectManagerProjects = () => {
                           .filter((task) => task.moduleId === module._id)
                           .map((task) => (
                             <div
-                              // className="task-card"
-                              className={`task-card_project ${getStatusClass(task.status_id?.statusName)}`}
+                              className={`task-card_project ${
+                                task.status_id?.statusName === "pending"
+                                  ? "task-pending"
+                                  : task.status_id?.statusName === "running"
+                                  ? "task-inprogress"
+                                  : task.status_id?.statusName === "completed"
+                                  ? "task-completed"
+                                  : "task-unknown"
+                              }`}
                               key={task._id}
                               onClick={() =>
                                 setSelectedTaskId(
@@ -272,12 +349,7 @@ const ProjectManagerProjects = () => {
                               }
                             >
                               <p><strong>Title:</strong> {task.title}</p>
-                              <p>
-                                <strong>Status:</strong>{" "}
-                                <span className={`status-tag ${getStatusClass(task.status_id?.statusName)}`}>
-                                  {task.status_id?.statusName || "Unknown"}
-                                </span>
-                              </p>
+                              <p><strong>Status:</strong> {task.status_id?.statusName || "Unknown"}</p>
 
                               {selectedTaskId === task._id && (
                                 <div className="task-details">
@@ -285,15 +357,14 @@ const ProjectManagerProjects = () => {
                                   <p><strong>Description:</strong> {task.description}</p>
                                   <p><strong>Total Time:</strong> {task.totalMinutes} minutes</p>
                                   <p><strong>Priority:</strong> {task.priority}</p>
-                                  {task.dev_id?.length > 0 && (
-                                    <div>
-                                      <p><strong>Developers:</strong></p>
-                                      <li>
-                                        {task.dev_id.map((dev) => (
-                                          <li key={dev._id}>{dev.username}</li>
-                                        ))}
-                                      </li>
-                                    </div>
+                                  {task.dev_id && task.dev_id.length > 0 ? (
+                                    <ul>
+                                      {task.dev_id.map((dev) => (
+                                        <li key={dev._id}>{dev.username}</li>
+                                      ))}
+                                    </ul>
+                                  ) : (
+                                    <p><strong>Developers:</strong> N/A</p>
                                   )}
                                 </div>
                               )}
