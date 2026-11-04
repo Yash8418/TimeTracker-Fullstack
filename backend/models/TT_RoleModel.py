@@ -8,11 +8,12 @@ class UserSignup(BaseModel):
     email:str
     role:str
     
-class UserOut(UserSignup):
-        id:str = Field(alias="_id") 
-        # role:Optional[str] = None
-        # email:Optional[str] = None
-        # password:Optional[str] = None
+class UserOut(BaseModel):
+        # Deliberately excludes the password so it is never sent back to the client
+        id:str = Field(alias="_id")
+        username:str
+        email:str
+        role:str
 
         @validator("id",pre=True,always=True)
         def convert_userId(cls,v):

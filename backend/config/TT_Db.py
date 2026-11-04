@@ -1,6 +1,7 @@
+import os
 from motor.motor_asyncio import AsyncIOMotorClient
 
-MONGO_URL="mongodb://localhost:27017"
+MONGO_URL=os.getenv("MONGO_URL", "mongodb://localhost:27017")
 TIMETRACKER_DATABASE_NAME="TimeTracker"
 
 client=AsyncIOMotorClient(MONGO_URL)

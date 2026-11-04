@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form'; 
 import { ToastContainer, toast, Slide } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css'; // Import Toastify styles
-import "../../css/addproject.css"; 
+import "../../css/addProject.css"; 
 import "../../css/navbar.css";
 import Navbar from "./AdminNavbar"; // Adjust the path if needed
 

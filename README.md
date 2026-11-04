@@ -1,73 +1,101 @@
-# TimeTracker-Fullstack
-Time Tracking Application
-Overview
-The Time Tracking Application is designed to help individuals and organizations become more organized, efficient, and productive. By tracking time spent on tasks and generating insightful reports, this app ensures projects are completed on or before deadlines, saving both time and money.
+# ⏱️ Time Tracker – Full-Stack Productivity App
 
-Features
-1. Productivity Tracking
-Tracks the time developers spend on assigned tasks.
+A role-based time tracking application that helps teams plan projects, assign tasks, track time spent on each task, and generate productivity reports.
 
-Identifies developers who may need additional support or are less productive.
+Built during my **Python Developer internship at Grownited Private Limited** (Jan – May 2025).
 
-2. Role-Based Functionality
-Admin: Oversees all activities, generates reports, and monitors overall productivity.
+## ✨ Features
 
-Project Manager: Manages projects by creating modules and tasks, assigning them to developers.
+**Three roles, three dashboards**
 
-Developer: Performs assigned tasks, tracks time spent, and submits completed work.
+| Role | What they can do |
+|---|---|
+| **Admin** | Oversee all projects and developers, view productivity dashboards, generate and download reports |
+| **Project Manager** | Create projects, break them into modules and tasks, and assign tasks to developers |
+| **Developer** | See assigned tasks, **start / stop a timer** on each task, mark tasks complete, and view their own time history |
 
-3. Project Management
-Project managers can:
+**Highlights**
+- **Task time tracking** – start, stop, and complete tasks; time spent is recorded per task
+- **Project → Module → Task hierarchy** with team assignment
+- **Reports & charts** – time per developer, task status breakdown, weekly progress, and per-developer averages (Recharts / Chart.js)
+- **Excel export** – download project and task-time reports as `.xlsx` (pandas + XlsxWriter)
+- **Secure authentication** – passwords hashed with **bcrypt**; role-based routing on the frontend
 
-Add projects.
+## 🛠 Tech Stack
 
-Create multiple modules and tasks within each project.
+| Layer | Technologies |
+|---|---|
+| Frontend | React 18, Vite, React Router, Axios, React Hook Form, Recharts, Chart.js, React Toastify |
+| Backend | Python, **FastAPI**, Pydantic, Uvicorn |
+| Database | **MongoDB** (async driver: Motor) |
+| Reports | pandas, XlsxWriter |
 
-Assign tasks to developers for execution.
+## 📁 Project Structure
 
-4. Reporting
-Admins and project managers can generate project-wise reports.
+```
+TimeTracker-Fullstack/
+├── backend/
+│   ├── main.py            # FastAPI app and router registration
+│   ├── config/            # MongoDB connection
+│   ├── models/            # Pydantic models
+│   ├── controllers/       # Business logic (users, projects, modules, tasks, reports)
+│   ├── routes/            # API routes
+│   └── requirements.txt
+└── frontend/
+    └── src/
+        ├── components/
+        │   ├── Admin/
+        │   ├── ProjectManager/
+        │   └── Developer/
+        └── css/
+```
 
-Reports include charts displaying timelines and critical deadlines for better planning and execution.
+## 🚀 Getting Started
 
-Purpose
-The primary goal of the application is to:
+### Prerequisites
+- Python 3.11+
+- Node.js 18+
+- MongoDB running locally on `mongodb://localhost:27017` (or set `MONGO_URL` to your own connection string)
 
-Ensure timely or early completion of projects/products.
+### 1. Clone the repo
+```bash
+git clone https://github.com/Yash8418/TimeTracker-Fullstack.git
+cd TimeTracker-Fullstack
+```
 
-Improve team productivity by identifying areas where additional support is needed.
+### 2. Run the backend (FastAPI)
+```bash
+cd backend
+python -m venv venv
+source venv/bin/activate        # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn main:app --reload --port 8000
+```
+The API runs on **http://localhost:8000** — interactive API docs at **http://localhost:8000/docs**.
 
-Provide actionable insights through detailed reports.
-
-How It Works
-The Admin sets up the system and monitors overall progress.
-
-The Project Manager creates projects, defines modules/tasks, and assigns them to developers.
-
-The Developer works on assigned tasks, tracks time spent, and submits completed work.
-
-Reports are generated to analyze productivity, track deadlines, and optimize workflows.
-
-Installation
-Clone the repository:
-
-bash
-git clone https://github.com/your-username/time-tracking-app.git
-Navigate to the project directory:
-
-bash
-cd time-tracking-app
-Install dependencies (if applicable):
-
-bash
+### 3. Run the frontend (React)
+```bash
+cd ../frontend
 npm install
-Start the application:
+npm run dev
+```
+The app runs on **http://localhost:5173**.
 
-bash
-npm start
-Usage
-Log in as an Admin, Project Manager, or Developer based on your role.
+### 4. Try it out
+Register an account with the role **Admin**, **Manager**, or **Developer**, then log in to see that role's dashboard.
 
-Use the dashboard to manage projects, assign tasks, or track time.
+## 🔌 Main API Endpoints
 
-Generate reports to monitor progress and productivity.
+| Area | Endpoints |
+|---|---|
+| Auth & users | `POST /register/`, `POST /login/`, `GET /getAllUser/` |
+| Projects | `POST /addProject/`, `GET /getAllProjects/`, `GET /getAllProjectsByUserId/{userId}`, `GET /getAllProjectsByDeveloperId/{developerId}` |
+| Teams & modules | `POST /addProjectTeam`, `GET /getProjectTeam`, `POST /addProjectModule`, `GET /getProjectModule/{projectId}` |
+| Tasks | `POST /addTask`, `GET /getTask`, `GET /getAllTasksByDeveloperId/{developerId}`, `PUT /startTask/{taskId}`, `PUT /stopTask/{taskId}`, `PUT /completeTask/{taskId}` |
+| Reports | `GET /report/developer-time`, `GET /report/task-status`, `GET /report/weekly-progress`, `GET /generate-report` (Excel), `GET /report/task-time-report` (Excel) |
+
+Full, interactive documentation is available at `/docs` once the backend is running.
+
+## 👤 Author
+
+**Yash Prajapati** — [LinkedIn](https://www.linkedin.com/in/yash-prajapati-65326222b) · [GitHub](https://github.com/Yash8418)

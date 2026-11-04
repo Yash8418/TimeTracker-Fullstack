@@ -16,8 +16,7 @@ const Login = () => {
 
   const submitHandler = async (data) => {
     try {
-      console.log("Form Data Submitted:", data);
-  
+
       const res = await axios.post("/login", data);
       console.log("API Response:", res.data);
       
